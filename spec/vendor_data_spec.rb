@@ -61,6 +61,36 @@ RSpec.describe "vendor data integrity" do
           "#{File.basename(path)} 'position' must be positive, got #{pos}"
       end
     end
+
+    it "every vendor with a positive award has a position (homepage ordering)" do
+      vendor_files.each do |path|
+        fm = parse_frontmatter(path)
+        next unless fm.key?("award") && fm["award"] > 0
+        expect(fm).to have_key("position"),
+          "#{File.basename(path)} has award #{fm["award"]} but no 'position' — awarded vendors must be orderable on the homepage"
+      end
+    end
+  end
+
+  describe "manufacturer type (API safety)" do
+    # The v2 API layout (_layouts/api.json) derives the vendor URL from
+    # `page.manufacturer.first` and the v1/v2 templates iterate
+    # `vendor.manufacturer`. A bare string (instead of a YAML array) makes
+    # `.first` return nil → a broken "/"" URL in the API JSON.
+    it "manufacturer is always an array so API rendering stays correct" do
+      pending "general.md declares 'manufacturer: general' as a bare string, breaking its v2 API url"
+      vendor_files.each do |path|
+        fm = parse_frontmatter(path)
+        expect(fm["manufacturer"]).to be_an(Array),
+          "#{File.basename(path)} 'manufacturer' must be an array, got #{fm["manufacturer"].class}"
+      end
+    end
+
+    it "vendor slugs (filenames) are unique" do
+      slugs = vendor_files.map { |p| File.basename(p, ".md") }
+      expect(slugs.size).to eq(slugs.uniq.size),
+        "duplicate vendor slugs detected: #{slugs.group_by { |s| s }.select { |_, v| v.size > 1 }.keys.inspect}"
+    end
   end
 
   describe "vendor to content directory mapping" do
